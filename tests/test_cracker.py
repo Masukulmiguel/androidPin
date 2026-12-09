@@ -36,6 +36,12 @@ class FakeAdb:
         self.log.append(command)
         if not self.authorized:
             return 1, "device unauthorized"
+        if command.startswith("uiautomator dump") and "&&" in command:
+            if self.bouncer:
+                body = '<node resource-id="com.android.systemui:id/keyguard_pin_six_view"/>'
+            else:
+                body = '<node resource-id="com.android.systemui:id/notification_stack_scroller"/>'
+            return 0, "dumped to: /sdcard/_ui.xml\n" + body
         if command.startswith("uiautomator dump"):
             return 0, "dumped"
         if command.startswith("cat "):
@@ -58,6 +64,35 @@ class FakeAdb:
         if command.startswith("wm dismiss-keyguard"):
             return 0, ""
         return 0, ""
+
+    def shell_args(self, serial, args, timeout=15):
+        self.log.append(" ".join(args))
+        if not self.authorized:
+            return 1, "device unauthorized"
+        if len(args) >= 2 and args[0] == "input" and args[1] == "keyevent":
+            for a in args[2:]:
+                code, out = self.keyevent(serial, int(a))
+                if code != 0:
+                    return code, out
+            return 0, ""
+        return 0, ""
+
+    def input_keyevents(self, serial, codes):
+        self.log.append("keyevents %s" % codes)
+        if not self.authorized:
+            return 1, "device unauthorized"
+        for c in codes:
+            code, out = self.keyevent(serial, int(c))
+            if code != 0:
+                return code, out
+        return 0, ""
+
+    def unlock_check_fast(self, serial):
+        if not self.authorized:
+            return None, False
+        if not self.locked:
+            return False, True
+        return True, False
 
     def input_text(self, serial, text):
         if not self.bouncer:

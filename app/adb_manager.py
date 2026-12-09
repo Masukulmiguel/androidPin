@@ -119,6 +119,9 @@ class AdbManager:
     def shell(self, serial: str, command: str, timeout: int = ADB_TIMEOUT) -> Tuple[int, str]:
         return self._run(["-s", serial, "shell", command], timeout=timeout)
 
+    def shell_args(self, serial: str, args: List[str], timeout: int = ADB_TIMEOUT) -> Tuple[int, str]:
+        return self._run(["-s", serial, "shell"] + args, timeout=timeout)
+
     def input_text(self, serial: str, text: str) -> Tuple[int, str]:
         return self._run(["-s", serial, "shell", "input", "text", text])
 
@@ -182,6 +185,32 @@ class AdbManager:
             if any(k in comp for k in locked_markers):
                 return True
         return None
+
+    def unlock_check_fast(self, serial: str) -> Tuple[Optional[bool], bool]:
+        """Verificacao rapida numa unica chamada ADB.
+        Devolve (bloqueado, confirmado_desbloqueado)."""
+        cmd = ("dumpsys window | grep -E 'isStatusBarKeyguard|mDreamingLockscreen'; "
+               "dumpsys trust | grep deviceLocked")
+        code, out = self.shell(serial, cmd, timeout=10)
+        if code != 0 or not out:
+            return None, False
+        locked = None
+        m = re.search(r"isStatusBarKeyguard=(true|false)", out)
+        if m:
+            locked = m.group(1) == "true"
+        else:
+            m = re.search(r"mDreamingLockscreen=(true|false)", out)
+            if m:
+                locked = m.group(1) == "true"
+        trusted = "deviceLocked=0" in out
+        if locked is False and trusted:
+            return False, True
+        return locked, False
+
+    def input_keyevents(self, serial: str, codes: List[int]) -> Tuple[int, str]:
+        """Envia varios keyevents numa unica chamada ADB."""
+        args = " ".join(str(c) for c in codes)
+        return self._run(["-s", serial, "shell", "input", "keyevent", *map(str, codes)])
 
     def is_authorized_shell(self, serial: str) -> bool:
         code, _ = self.shell(serial, "echo ok")
