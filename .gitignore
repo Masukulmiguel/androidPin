@@ -1,0 +1,22 @@
+.DS_Store
+bruter.log
+other
+TODO.txt
+config.test
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# Build
+build/
+dist/
+installer_output/
+*.spec
+
+# ADB (descarregado no build - ver build.ps1)
+platform-tools/
+
+# Instalador local
+installer_output/
